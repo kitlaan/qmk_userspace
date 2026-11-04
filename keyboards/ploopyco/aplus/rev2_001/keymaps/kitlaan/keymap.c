@@ -25,6 +25,7 @@
 
 #include "kitlaan.h"
 #include "modes.h"
+#include "deadzone.h"
 #include "dragscroll.h"
 #include "wheels.h"
 
@@ -332,18 +333,25 @@ bool process_record_user(uint16_t keycode, keyrecord_t* record) {
             return false;
         case PKC_TGL_ACCEL:
             if (record->event.pressed) {
-                /* Not MA_TOGG, so that we can blink. */
-                pointing_device_accel_toggle_enabled();
-
-                if (pointing_device_accel_get_enabled()) {
-                    rgblight_blink_layer(OPTION_CHANGED_LAYER_COLOUR, OPTION_CHANGE_BLINK_TIMEOUT * 2);
-                    dprintf("Accel on.\n");
+                /* Shift or Ctrl plus the key adjusts the pointer deadzone,
+                   so that setting needs no key of its own. */
+                if (get_mods() & MOD_MASK_SHIFT) {
+                    deadzone_adjust(+1);
+                } else if (get_mods() & MOD_MASK_CTRL) {
+                    deadzone_adjust(-1);
                 } else {
-                    rgblight_blink_layer_repeat(OPTION_CHANGED_LAYER_COLOUR, OPTION_CHANGE_BLINK_TIMEOUT, 2);
-                    dprintf("Accel off.\n");
+                    /* Not MA_TOGG, so that we can blink. */
+                    pointing_device_accel_toggle_enabled();
+
+                    if (pointing_device_accel_get_enabled()) {
+                        rgblight_blink_layer(OPTION_CHANGED_LAYER_COLOUR, OPTION_CHANGE_BLINK_TIMEOUT * 2);
+                        dprintf("Accel on.\n");
+                    } else {
+                        rgblight_blink_layer_repeat(OPTION_CHANGED_LAYER_COLOUR, OPTION_CHANGE_BLINK_TIMEOUT, 2);
+                        dprintf("Accel off.\n");
+                    }
                 }
             }
-            return true;
             return true;
         case PKC_DRAG_SCROLL:
             if (user_config.drag_scroll_mode) {

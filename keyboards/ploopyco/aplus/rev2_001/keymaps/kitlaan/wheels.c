@@ -21,6 +21,7 @@
 
 #include "tmag5273wheel.h"
 
+#include "deadzone.h"
 #include "dragscroll.h"
 #include "kitlaan.h"
 #include "modes.h"
@@ -167,6 +168,9 @@ void mode_wheels_default(wheel_input_t* in, report_mouse_t* report) {
 
 report_mouse_t pointing_device_task_user(report_mouse_t mouse_report) {
     mode_task();
+    /* Before dragscroll_task(), so scroll creep from ball noise is held
+       back too. */
+    deadzone_task(&mouse_report);
     dragscroll_task(&mouse_report);
 
     // throttle reads

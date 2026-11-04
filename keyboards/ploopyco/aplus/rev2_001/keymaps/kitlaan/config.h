@@ -26,6 +26,22 @@
    OPTION_CHANGE_BLINK_TIMEOUT to keep the blinks easy to count. */
 #define DPI_BLINK_TIMEOUT 300
 
+/* The ball stops below this speed. The value is in thousandths of a ball
+   count per millisecond, at 1000 DPI, which are the units the
+   acceleration module measures its velocity in. 10 makes 0.01 counts/ms.
+   Shift plus the acceleration toggle raises it, Ctrl lowers it. */
+#define POINTING_DEADZONE_THRESHOLD_MILLI 10
+
+/* How far one press of Shift or Ctrl plus the acceleration toggle moves
+   the deadzone, in the same units. */
+#define POINTING_DEADZONE_STEP_MILLI 2
+
+/* How fast the speed estimate forgets, in ms. The gate opens after the
+   threshold times this many ball counts, so a longer window rides the
+   gaps between the counts of a slow roll, but needs a firmer push to
+   start. */
+#define POINTING_DEADZONE_WINDOW_MS 150
+
 /* The keys a Linux host gets for the east and west mouse gestures. These are
    for PaperWM, which stacks workspaces vertically and leaves
    Ctrl+Alt+Left/Right unbound, so the gestures move along its strip of windows

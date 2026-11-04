@@ -39,6 +39,9 @@ typedef union {
         bool    vertical_scroll_arrows : 1;
         bool    drag_scroll_mode : 1;
         uint8_t led_brightness : 8;
+        /* Thousandths of a count per ms. Zero means the compile-time
+           default, so EEPROM from before this field keeps working. */
+        uint8_t pointer_deadzone : 8;
     };
 } user_config_t;
 
@@ -53,7 +56,7 @@ enum my_keycodes {
     PKC_TGL_HORIZ_SCRL, /* @doc: Horizontal scroll type */
     /* @doc(detail): Hold or toggle. One long blink for toggle, two for hold. */
     PKC_TGL_DRAG_SCRL, /* @doc: Drag scroll type */
-    /* @doc(detail): One long blink for on, two for off. A replug turns it back on. */
+    /* @doc(detail): One long blink for on, two for off. A replug turns it back on. Hold Shift to raise the pointer deadzone, Ctrl to lower it. */
     PKC_TGL_ACCEL,    /* @doc: Acceleration */
     PKC_GESTURE,      /* @doc(hold): Roll for a gesture */
     PKC_MODE,         /* @doc(hold): Roll to pick a mode */

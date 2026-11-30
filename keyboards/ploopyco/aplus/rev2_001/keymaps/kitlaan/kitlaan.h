@@ -42,6 +42,10 @@ typedef union {
         /* Thousandths of a count per ms. Zero means the compile-time
            default, so EEPROM from before this field keeps working. */
         uint8_t pointer_deadzone : 8;
+        /* Whole notches in place of hi-res scroll. Ignored while the
+           matching *_scroll_arrows is set. */
+        bool horizontal_scroll_notched : 1;
+        bool vertical_scroll_notched : 1;
     };
 } user_config_t;
 
@@ -50,9 +54,9 @@ extern user_config_t user_config;
 /* Add custom keycodes for control layer. The @doc tags label them in
    cheatsheet.py, which fails on a keycode that has none. */
 enum my_keycodes {
-    /* @doc(detail): Scroll events or up/down arrows. One long blink for arrows, two for scroll. */
+    /* @doc(detail): Hi-res scroll, notched scroll, then up/down arrows. Two blinks for hi-res, three for notched, one long for arrows. macOS always gets notched. */
     PKC_TGL_VERT_SCRL = SAFE_RANGE, /* @doc: Vertical scroll type */
-    /* @doc(detail): Scroll events or left/right arrows. One long blink for arrows, two for scroll. */
+    /* @doc(detail): Hi-res scroll, notched scroll, then left/right arrows. Two blinks for hi-res, three for notched, one long for arrows. macOS always gets notched. */
     PKC_TGL_HORIZ_SCRL, /* @doc: Horizontal scroll type */
     /* @doc(detail): Hold or toggle. One long blink for toggle, two for hold. */
     PKC_TGL_DRAG_SCRL, /* @doc: Drag scroll type */

@@ -205,10 +205,12 @@ layer_state_t default_layer_state_set_user(layer_state_t state) {
 void eeconfig_init_user(void) {
     user_config.raw = 0;
 
-    user_config.horizontal_scroll_arrows = false; // False = Scroll events, True = left/right arrows.
-    user_config.vertical_scroll_arrows   = false; // False = Scroll events, True = up/down arrows.
-    user_config.drag_scroll_mode         = false; // Hold to activate.
-    user_config.led_brightness           = 4;     // Brightest mode by default.
+    user_config.horizontal_scroll_arrows  = false; // False = Scroll events, True = left/right arrows.
+    user_config.vertical_scroll_arrows    = false; // False = Scroll events, True = up/down arrows.
+    user_config.horizontal_scroll_notched = false; // False = Hi-res scroll, True = whole notches.
+    user_config.vertical_scroll_notched   = false; // False = Hi-res scroll, True = whole notches.
+    user_config.drag_scroll_mode          = false; // Hold to activate.
+    user_config.led_brightness            = 4;     // Brightest mode by default.
 
     eeconfig_update_user(user_config.raw);
 }
@@ -279,6 +281,26 @@ void housekeeping_task_user(void) {
 #endif
 }
 
+/* Steps one wheel axis from hi-res scroll to notched scroll to arrows, and
+   blinks the new type. Pointers to locals, because user_config is bitfields. */
+static void scroll_type_next(bool* arrows, bool* notched, const char* axis) {
+    if (*arrows) {
+        *arrows  = false;
+        *notched = false;
+        rgblight_blink_layer_repeat(OPTION_CHANGED_LAYER_COLOUR, OPTION_CHANGE_BLINK_TIMEOUT, 2);
+        dprintf("%s scroll = hi-res.\n", axis);
+    } else if (*notched) {
+        *arrows  = true;
+        *notched = false;
+        rgblight_blink_layer(OPTION_CHANGED_LAYER_COLOUR, OPTION_CHANGE_BLINK_TIMEOUT * 2);
+        dprintf("%s scroll = arrows.\n", axis);
+    } else {
+        *notched = true;
+        rgblight_blink_layer_repeat(OPTION_CHANGED_LAYER_COLOUR, OPTION_CHANGE_BLINK_TIMEOUT, 3);
+        dprintf("%s scroll = notched.\n", axis);
+    }
+}
+
 bool process_record_user(uint16_t keycode, keyrecord_t* record) {
     /* Both knobs belong to the knob-hold machine in modes.c. */
     if (mode_process_record(keycode, record)) {
@@ -288,30 +310,22 @@ bool process_record_user(uint16_t keycode, keyrecord_t* record) {
     switch (keycode) {
         case PKC_TGL_VERT_SCRL:
             if (record->event.pressed) {
-                user_config.vertical_scroll_arrows ^= 1;
+                bool arrows  = user_config.vertical_scroll_arrows;
+                bool notched = user_config.vertical_scroll_notched;
+                scroll_type_next(&arrows, &notched, "Vert.");
+                user_config.vertical_scroll_arrows  = arrows;
+                user_config.vertical_scroll_notched = notched;
                 eeconfig_update_user(user_config.raw);
-
-                if (user_config.vertical_scroll_arrows) {
-                    rgblight_blink_layer(OPTION_CHANGED_LAYER_COLOUR, OPTION_CHANGE_BLINK_TIMEOUT * 2);
-                    dprintf("Vert. scroll = arrows.\n");
-                } else {
-                    rgblight_blink_layer_repeat(OPTION_CHANGED_LAYER_COLOUR, OPTION_CHANGE_BLINK_TIMEOUT, 2);
-                    dprintf("Vert. scroll = scroll events.\n");
-                }
             }
             return true;
         case PKC_TGL_HORIZ_SCRL:
             if (record->event.pressed) {
-                user_config.horizontal_scroll_arrows ^= 1;
+                bool arrows  = user_config.horizontal_scroll_arrows;
+                bool notched = user_config.horizontal_scroll_notched;
+                scroll_type_next(&arrows, &notched, "Horiz.");
+                user_config.horizontal_scroll_arrows  = arrows;
+                user_config.horizontal_scroll_notched = notched;
                 eeconfig_update_user(user_config.raw);
-
-                if (user_config.horizontal_scroll_arrows) {
-                    rgblight_blink_layer(OPTION_CHANGED_LAYER_COLOUR, OPTION_CHANGE_BLINK_TIMEOUT * 2);
-                    dprintf("Horiz. scroll = arrows.\n");
-                } else {
-                    rgblight_blink_layer_repeat(OPTION_CHANGED_LAYER_COLOUR, OPTION_CHANGE_BLINK_TIMEOUT, 2);
-                    dprintf("Horiz. scroll = scroll events.\n");
-                }
             }
             return true;
         case PKC_TGL_DRAG_SCRL:

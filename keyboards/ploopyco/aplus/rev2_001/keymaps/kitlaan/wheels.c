@@ -84,6 +84,25 @@ static bool wheel_past_deadzone(int16_t deadzone_distance) {
     return deadzone_distance > (TMAG5273_WHEEL_DEADZONE - 10) || deadzone_distance < (-TMAG5273_WHEEL_DEADZONE + 10);
 }
 
+/* One wheel's scroll, in the direction of its delta. Notched scroll adds up
+   the delta and sends one notch per TMAG5273_LOWRES_TICK_SIZE. */
+static mouse_hv_report_t wheel_scroll(int16_t delta, int16_t deadzone_distance, int16_t speed_div, bool notched, int16_t notch, int16_t* tick) {
+    if (!notched) {
+        return wheel_past_deadzone(deadzone_distance) ? delta / speed_div : 0;
+    }
+
+    *tick += delta;
+    if (*tick > TMAG5273_LOWRES_TICK_SIZE) {
+        *tick = 0;
+        return notch;
+    }
+    if (*tick < -TMAG5273_LOWRES_TICK_SIZE) {
+        *tick = 0;
+        return -notch;
+    }
+    return 0;
+}
+
 /* Wheels for the base mode: the left one scrolls vertically and the right one
    horizontally, either optionally sent as arrow keys instead. */
 /* @doc(wheel_left): Vertical scroll */
@@ -123,46 +142,26 @@ void mode_wheels_default(wheel_input_t* in, report_mouse_t* report) {
         in->left_delta = 0;
     }
 
-    /* If we're on Windows or Linux, send hi-res scroll events. */
-    if ((detected_host_os() == OS_WINDOWS || detected_host_os() == OS_LINUX)) {
-        if (wheel_past_deadzone(in->left_deadzone)) {
-            report->v = -in->left_delta / TMAG5273_VERTICAL_WHEEL_SPEED_DIV;
-        }
-        if (wheel_past_deadzone(in->right_deadzone)) {
-            if (!user_config.horizontal_scroll_arrows) {
-                report->h = in->right_delta / TMAG5273_HORIZONAL_WHEEL_SPEED_DIV;
-            }
-        }
+    /* Certain operating systems, like MacOS, don't play well with the
+       high-res scrolling implementation, so they always get notches. For
+       more details, see:
+       https://github.com/qmk/qmk_firmware/issues/17585#issuecomment-2325248167
+       Windows and Linux turn on the HID resolution multiplier, so there a
+       notch is the full multiplier, not one count. */
+    os_variant_t host_os    = detected_host_os();
+    bool         hires_host = host_os == OS_WINDOWS || host_os == OS_LINUX;
+    int16_t      notch      = hires_host ? pointing_device_get_hires_scroll_resolution() : 1;
 
-    } else {
-        /* In this case, we're on another OS, so we just send regular scroll events. */
-        /* Certain operating systems, like MacOS, don't play well with the
-           high-res scrolling implementation. For more details, see:
-           https://github.com/qmk/qmk_firmware/issues/17585#issuecomment-2325248167
-           128 gives the scroll wheels "ticks". */
-
-        leftwheel_lowres_scroll_tick += in->left_delta;
-        rightwheel_lowres_scroll_tick += in->right_delta;
-
-        if (leftwheel_lowres_scroll_tick > TMAG5273_LOWRES_TICK_SIZE) {
-            report->v                    = -1;
-            leftwheel_lowres_scroll_tick = 0;
-        } else if (leftwheel_lowres_scroll_tick < -TMAG5273_LOWRES_TICK_SIZE) {
-            report->v                    = 1;
-            leftwheel_lowres_scroll_tick = 0;
-        }
-
-        if (rightwheel_lowres_scroll_tick > TMAG5273_LOWRES_TICK_SIZE) {
-            if (!user_config.horizontal_scroll_arrows) {
-                report->h = 1;
-            }
-            rightwheel_lowres_scroll_tick = 0;
-        } else if (rightwheel_lowres_scroll_tick < -TMAG5273_LOWRES_TICK_SIZE) {
-            if (!user_config.horizontal_scroll_arrows) {
-                report->h = -1;
-            }
-            rightwheel_lowres_scroll_tick = 0;
-        }
+    /* An axis in arrow mode had its delta zeroed above, so it gives 0. Write
+       only a non-zero scroll, so that an idle wheel keeps the drag scroll
+       that dragscroll_task() put in the report. */
+    mouse_hv_report_t v = wheel_scroll(in->left_delta, in->left_deadzone, TMAG5273_VERTICAL_WHEEL_SPEED_DIV, !hires_host || user_config.vertical_scroll_notched, notch, &leftwheel_lowres_scroll_tick);
+    mouse_hv_report_t h = wheel_scroll(in->right_delta, in->right_deadzone, TMAG5273_HORIZONAL_WHEEL_SPEED_DIV, !hires_host || user_config.horizontal_scroll_notched, notch, &rightwheel_lowres_scroll_tick);
+    if (v) {
+        report->v = -v;
+    }
+    if (h) {
+        report->h = h;
     }
 }
 
